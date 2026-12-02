@@ -431,7 +431,7 @@ async function extractCard() {
   const body = document.body ? document.body.innerText.replace(/\s+/g, " ") : "";
   const isCian = /cian\.ru/.test(location.host);
   const out = { status: "unknown", price: null, date: null, updated: null, renovation: null, photos: [], history: [] };
-  if (/доступ ограничен|проблема с ip|отключите VPN|отключите AdBlock|проверьте, что вы не робот|обнаружен подозрительный трафик|cian_waf|rate limit/i.test(body)) {
+  if (/доступ ограничен|проблема с ip|отключите VPN|отключите AdBlock|проверьте, что вы не робот|обнаружен подозрительный трафик|cian_waf|rate limit|пройд[еи]те проверку|пройти проверку|решите капчу/i.test(body)) {
     out.status = "blocked";
     return out;
   }
