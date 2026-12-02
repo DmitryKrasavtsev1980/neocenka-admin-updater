@@ -163,19 +163,28 @@ export class LightChecker {
         this.publish();
 
         const results = await this.checkPortion(batch);
+        // Обрыв порции (блок/стоп): непроверенные строки возвращаем сразу,
+        // иначе висят claimed до истечения аренды и блокируют очередь.
+        const doneIds = new Set(results.map((r) => r.queue_id));
+        for (const b of batch) {
+          if (!doneIds.has(b.queue_id)) {
+            apiClient.release(b.queue_id, this.instanceId, 'light: batch aborted').catch(() => {});
+          }
+        }
         await this.report(results);
 
-        // Волна блоков: пауза только при плотной серии.
+        // Любой блок в порции — пауза: порция уже оборвана на первой
+        // блок-странице, дальше площадку не трогаем.
         const streak = results.filter((r) => r.status === 'blocked').length;
         this.blockWaves = streak > 0 ? this.blockWaves + 1 : 0;
-        if (streak >= 3 && !this.stopFlag) {
+        if (streak > 0 && !this.stopFlag) {
           // Снятие блока Avito: маркер блока живёт в куках — удаляем куки
           // avito.ru реактивно (только при обнаруженной блок-странице;
           // очистка разрешена владельцем 2026-12-02). Пауза растёт с каждой
           // новой волной, чтобы не добить IP-блокировкой.
           const cleared = await this.clearAvitoCookies();
           const pauseMin = Math.min(2 * this.blockWaves, 10);
-          this.progress.stage = `плотный блок — куки avito очищены (${cleared}), пауза ${pauseMin} мин`;
+          this.progress.stage = `блок площадки — куки avito очищены (${cleared}), пауза ${pauseMin} мин`;
           this.publish();
           await this.sleep(pauseMin * 60_000);
         }
@@ -254,6 +263,10 @@ export class LightChecker {
         });
       }
       this.publish();
+      // Блок-страница — порцию обрываем сразу: не долбим площадку с
+      // забаненного IP остальными карточками (раньше «остановка» срабатывала
+      // только после всех 30 и только при ≥3 блоках в порции).
+      if (results[results.length - 1].status === 'blocked') break;
       await new Promise((r) => setTimeout(r, CARD_DELAY_MS));
     }
     return results;

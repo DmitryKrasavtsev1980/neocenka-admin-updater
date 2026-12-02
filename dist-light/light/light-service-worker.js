@@ -292,13 +292,20 @@ class LightChecker {
         this.progress.stage = `проверяю порцию ${batch.length}...`;
         this.publish();
         const results = await this.checkPortion(batch);
+        const doneIds = new Set(results.map((r) => r.queue_id));
+        for (const b of batch) {
+          if (!doneIds.has(b.queue_id)) {
+            apiClient.release(b.queue_id, this.instanceId, "light: batch aborted").catch(() => {
+            });
+          }
+        }
         await this.report(results);
         const streak = results.filter((r) => r.status === "blocked").length;
         this.blockWaves = streak > 0 ? this.blockWaves + 1 : 0;
-        if (streak >= 3 && !this.stopFlag) {
+        if (streak > 0 && !this.stopFlag) {
           const cleared = await this.clearAvitoCookies();
           const pauseMin = Math.min(2 * this.blockWaves, 10);
-          this.progress.stage = `плотный блок — куки avito очищены (${cleared}), пауза ${pauseMin} мин`;
+          this.progress.stage = `блок площадки — куки avito очищены (${cleared}), пауза ${pauseMin} мин`;
           this.publish();
           await this.sleep(pauseMin * 6e4);
         }
@@ -369,6 +376,7 @@ class LightChecker {
         });
       }
       this.publish();
+      if (results[results.length - 1].status === "blocked") break;
       await new Promise((r) => setTimeout(r, CARD_DELAY_MS));
     }
     return results;
