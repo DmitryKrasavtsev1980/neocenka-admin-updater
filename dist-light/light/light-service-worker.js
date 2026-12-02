@@ -451,8 +451,9 @@ async function extractCard() {
     if (unpub || /Объявление снято|снято с публикации|объявление удалено|объявление не найдено|страница не найдена/i.test(body)) status = "closed";
     else if (/Сравнить|Пожаловаться|Обновлено:/i.test(body)) status = "active";
   } else {
-    if (/Объявление закрыто|Объявление истекло/i.test(body)) status = "closed";
+    if (/Объявление закрыто|Объявление истекло|Объявление снято|снято с публикации|объявление удалено|объявление не найдено|пользователь его удалил|страница не найдена/i.test(body) || /404|не найдено|не найдена/i.test(document.title)) status = "closed";
     else if (/Добавить в избранное|Сравнить/i.test(body)) status = "active";
+    else if (/^Авито\s*[—–-]/i.test(document.title) && /сайт объявлений России/i.test(body)) status = "closed";
   }
   out.status = status;
   let price = null;
