@@ -23,6 +23,10 @@ const SLOT_META: Record<string, SlotMeta> = {
 // --- элементы UI ---
 const startBtn = document.getElementById('startBtn') as HTMLButtonElement;
 const stopBtn = document.getElementById('stopBtn') as HTMLButtonElement;
+const auditStartBtn = document.getElementById('auditStartBtn') as HTMLButtonElement;
+const auditStopBtn = document.getElementById('auditStopBtn') as HTMLButtonElement;
+const auditStatusEl = document.getElementById('auditStatus') as HTMLElement;
+const auditResultEl = document.getElementById('auditResult') as HTMLElement;
 const saveBtn = document.getElementById('saveBtn') as HTMLButtonElement;
 const probeBtn = document.getElementById('probeBtn') as HTMLButtonElement;
 const statusDot = document.getElementById('statusDot')!;
@@ -372,6 +376,26 @@ stopBtn.addEventListener('click', async () => {
   updateUI({ isRunning: false, processed: 0, matched: 0, errors: 0 });
 });
 
+// --- сверка областей с площадками (ds#48) ---
+
+auditStartBtn.addEventListener('click', async () => {
+  const result = await send({ type: 'AUDIT_START' });
+  if (result?.error) {
+    addLog(`Сверка: ${result.error}`, 'error');
+  } else {
+    auditStartBtn.disabled = true;
+    auditStopBtn.disabled = false;
+    addLog('Сверка областей запущена', 'success');
+  }
+});
+
+auditStopBtn.addEventListener('click', async () => {
+  await send({ type: 'AUDIT_STOP' });
+  auditStartBtn.disabled = false;
+  auditStopBtn.disabled = true;
+  addLog('Сверка остановлена', 'info');
+});
+
 // --- обновления от воркера ---
 
 chrome.runtime.onMessage.addListener((message) => {
@@ -400,12 +424,26 @@ chrome.runtime.onMessage.addListener((message) => {
     // Лёгкая проверка вынесена в отдельное расширение (dist-light):
     // сообщения её прогрока здесь просто игнорируем.
   }
+  if (message.type === 'AUDIT_PROGRESS') {
+    auditStatusEl.textContent = String(message.stage || (message.running ? 'работает' : 'остановлена'));
+    if (message.lastResult) auditResultEl.textContent = String(message.lastResult);
+    auditStartBtn.disabled = !!message.running;
+    auditStopBtn.disabled = !message.running;
+  }
 });
 
 // --- инициализация ---
 
 send({ type: 'STATUS' }).then((stats) => {
   if (stats) updateUI(stats);
+});
+
+send({ type: 'AUDIT_STATUS' }).then((a) => {
+  if (!a) return;
+  auditStatusEl.textContent = String(a.stage || 'остановлена');
+  if (a.lastResult) auditResultEl.textContent = String(a.lastResult);
+  auditStartBtn.disabled = !!a.running;
+  auditStopBtn.disabled = !a.running;
 });
 loadForm();
 

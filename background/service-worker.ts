@@ -3,9 +3,11 @@
  */
 
 import { UpdateManager, DEFAULT_API_URL } from '../services/update-manager';
+import { AreaAuditWorker } from '../services/area-audit-worker';
 import type { Settings } from '../types';
 
 let manager: UpdateManager | null = null;
+let auditWorker: AreaAuditWorker | null = null;
 
 /**
  * Запуск воркера. Вызывается и из popup (через onMessage), и из будильника.
@@ -96,6 +98,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           errors: 0,
         };
         return stats;
+      }
+
+      case 'AUDIT_START': {
+        if (auditWorker?.getStats().running) {
+          return { error: 'Сверка уже работает' };
+        }
+        auditWorker = new AreaAuditWorker();
+        auditWorker.start();
+        return { started: true };
+      }
+
+      case 'AUDIT_STOP': {
+        auditWorker?.stop();
+        return { stopped: true };
+      }
+
+      case 'AUDIT_STATUS': {
+        return auditWorker?.getStats() || { running: false, stage: 'остановлена', done: 0, failed: 0, lastResult: '' };
       }
 
       case 'GET_SETTINGS': {

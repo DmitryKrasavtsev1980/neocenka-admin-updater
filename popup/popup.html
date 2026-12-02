@@ -80,6 +80,16 @@
       <button id="stopBtn" class="btn btn-danger" disabled>⏹ Остановить</button>
     </div>
 
+    <div class="buttons">
+      <button id="auditStartBtn" class="btn btn-secondary">🔍 Сверка области: старт</button>
+      <button id="auditStopBtn" class="btn btn-secondary" disabled>⏹ Стоп</button>
+    </div>
+    <div class="config-info">
+      <div class="config-row"><span class="config-label">Сверка</span><span id="auditStatus">остановлена</span></div>
+      <div class="config-row config-row-wrap"><span class="config-label">Итог</span><span id="auditResult">—</span></div>
+    </div>
+    <div class="config-hint">Сверка с площадками по полигонам областей (ds#48): забирает задачи с сервера и строит фильтры из координат области</div>
+
     <div class="config-hint">Лёгкая проверка — отдельное расширение «Неоценка Light Check» (dist-light): своё ядро, свой popup, свой дежурный режим</div>
 
     <div class="log" id="log"></div>

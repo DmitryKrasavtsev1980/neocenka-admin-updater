@@ -90,6 +90,31 @@ class ApiClient {
       body: JSON.stringify({ browser_id: browserId, error })
     });
   }
+  // ─── Сверка областей с площадками (ds#48) ─────────────────
+  /** Забрать задачу сверки (атомарный claim на сервере) */
+  async claimAuditTask(workerId) {
+    const r = await this.request("/areas/audit-tasks/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ worker_id: workerId })
+    });
+    return r.data ?? null;
+  }
+  async finishAuditTask(id, status, error) {
+    return this.request(`/areas/audit-tasks/${id}/finish`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status, error: error || null })
+    });
+  }
+  async postSiteAudit(areaId, source, urls) {
+    const r = await this.request(`/areas/${areaId}/site-audit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source, urls })
+    });
+    return r.data;
+  }
   /**
    * Пульс воркера: продлевает аренду строк, которые он ещё держит,
    * и отчитывается по счётчикам. queue_ids обязательны для длинного парсинга —

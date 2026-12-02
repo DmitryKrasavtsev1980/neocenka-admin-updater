@@ -155,6 +155,40 @@ class ApiClient {
     });
   }
 
+  // ─── Сверка областей с площадками (ds#48) ─────────────────
+
+  /** Забрать задачу сверки (атомарный claim на сервере) */
+  async claimAuditTask(workerId: string): Promise<{
+    id: number;
+    area_id: number;
+    area_name: string;
+    polygon: [number, number][];
+  } | null> {
+    const r = await this.request<{ data: any }>('/areas/audit-tasks/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ worker_id: workerId }),
+    });
+    return r.data ?? null;
+  }
+
+  async finishAuditTask(id: number, status: 'done' | 'error', error?: string): Promise<any> {
+    return this.request(`/areas/audit-tasks/${id}/finish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, error: error || null }),
+    });
+  }
+
+  async postSiteAudit(areaId: number, source: SourceDomain, urls: string[]): Promise<any> {
+    const r = await this.request<{ data: any }>(`/areas/${areaId}/site-audit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source, urls }),
+    });
+    return r.data;
+  }
+
   /**
    * Пульс воркера: продлевает аренду строк, которые он ещё держит,
    * и отчитывается по счётчикам. queue_ids обязательны для длинного парсинга —
