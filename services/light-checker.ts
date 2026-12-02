@@ -49,6 +49,8 @@ export interface LightProgress {
 export class LightChecker {
   private running = false;
   private stopFlag = false;
+  /** Сколько порций подряд идёт волна блоков — для растущей паузы */
+  private blockWaves = 0;
   private tabId: number | null = null;
   private instanceId = '';
   private progress: LightProgress = {
@@ -79,6 +81,27 @@ export class LightChecker {
     this.stopFlag = true;
     this.progress.stage = 'остановка...';
     this.publish();
+  }
+
+  /**
+   * Снять блок Avito: удалить куки avito.ru (маркер блока живёт в куках —
+   * после очистки блок снимается, как и при ручной чистке). Только реактивно,
+   * при обнаруженной блок-странице; очистка кук avito.ru — по явному
+   * разрешению владельца (2026-12-02).
+   */
+  private async clearAvitoCookies(): Promise<number> {
+    try {
+      const cookies = await chrome.cookies.getAll({ domain: 'avito.ru' });
+      let cleared = 0;
+      for (const c of cookies) {
+        const url = (c.secure ? 'https://' : 'http://') + c.domain.replace(/^\./, '') + c.path;
+        await chrome.cookies.remove({ url, name: c.name, storeId: c.storeId });
+        cleared++;
+      }
+      return cleared;
+    } catch {
+      return 0;
+    }
   }
 
   private publish() {
@@ -144,10 +167,17 @@ export class LightChecker {
 
         // Волна блоков: пауза только при плотной серии.
         const streak = results.filter((r) => r.status === 'blocked').length;
+        this.blockWaves = streak > 0 ? this.blockWaves + 1 : 0;
         if (streak >= 3 && !this.stopFlag) {
-          this.progress.stage = 'плотный блок — пауза 2 мин';
+          // Снятие блока Avito: маркер блока живёт в куках — удаляем куки
+          // avito.ru реактивно (только при обнаруженной блок-странице;
+          // очистка разрешена владельцем 2026-12-02). Пауза растёт с каждой
+          // новой волной, чтобы не добить IP-блокировкой.
+          const cleared = await this.clearAvitoCookies();
+          const pauseMin = Math.min(2 * this.blockWaves, 10);
+          this.progress.stage = `плотный блок — куки avito очищены (${cleared}), пауза ${pauseMin} мин`;
           this.publish();
-          await this.sleep(120_000);
+          await this.sleep(pauseMin * 60_000);
         }
       }
     } catch (e: any) {

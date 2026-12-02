@@ -182,6 +182,7 @@ class LightChecker {
   constructor() {
     this.running = false;
     this.stopFlag = false;
+    this.blockWaves = 0;
     this.tabId = null;
     this.instanceId = "";
     this.progress = {
@@ -215,6 +216,26 @@ class LightChecker {
     this.stopFlag = true;
     this.progress.stage = "остановка...";
     this.publish();
+  }
+  /**
+   * Снять блок Avito: удалить куки avito.ru (маркер блока живёт в куках —
+   * после очистки блок снимается, как и при ручной чистке). Только реактивно,
+   * при обнаруженной блок-странице; очистка кук avito.ru — по явному
+   * разрешению владельца (2026-12-02).
+   */
+  async clearAvitoCookies() {
+    try {
+      const cookies = await chrome.cookies.getAll({ domain: "avito.ru" });
+      let cleared = 0;
+      for (const c of cookies) {
+        const url = (c.secure ? "https://" : "http://") + c.domain.replace(/^\./, "") + c.path;
+        await chrome.cookies.remove({ url, name: c.name, storeId: c.storeId });
+        cleared++;
+      }
+      return cleared;
+    } catch {
+      return 0;
+    }
   }
   publish() {
     this.progress.running = this.running;
@@ -273,10 +294,13 @@ class LightChecker {
         const results = await this.checkPortion(batch);
         await this.report(results);
         const streak = results.filter((r) => r.status === "blocked").length;
+        this.blockWaves = streak > 0 ? this.blockWaves + 1 : 0;
         if (streak >= 3 && !this.stopFlag) {
-          this.progress.stage = "плотный блок — пауза 2 мин";
+          const cleared = await this.clearAvitoCookies();
+          const pauseMin = Math.min(2 * this.blockWaves, 10);
+          this.progress.stage = `плотный блок — куки avito очищены (${cleared}), пауза ${pauseMin} мин`;
           this.publish();
-          await this.sleep(12e4);
+          await this.sleep(pauseMin * 6e4);
         }
       }
     } catch (e) {
